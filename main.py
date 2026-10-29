@@ -52,20 +52,18 @@ class SentimentClassifier:
         if not self.X:
             self.loadReviews()
 
-        # TODO: mess with test_size
-        # use stratify=y to maintain proportion of class labels
+        # TODO: mess with test_size]
         (X_train, X_test, y_train, y_test) = train_test_split(self.X, self.y,
                                                               random_state=0,
                                                               stratify=self.y)
 
         vectorizer = TfidfVectorizer()
-        # learns vocab and weights while creating matrix
-        tfidf_matrix = vectorizer.fit_transform(X_train)
-        # only uses what it already has
-        vectorizer.transform(X_test)
+        X_train_tfidf = vectorizer.fit_transform(X_train)
+        X_test_tfidf = vectorizer.transform(X_test)
 
         logreg = LogisticRegression(random_state=0)
-        # clf.fit()
+        logreg.fit(X_train_tfidf, y_train)
+        print(logreg.score(X_test_tfidf, y_test))
 
     def __str__(self):
         if self.y is None:
