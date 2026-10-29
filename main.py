@@ -22,13 +22,13 @@ with open(file, 'r') as fp:
         if rating > 3.0:
             texts.append(review_text)
             labels.append(1)
-        elif rating <= 3.0:
+        elif rating < 3.0:
             texts.append(review_text)
             labels.append(0)
         
 y = np.array(labels)
 
-print(f"Loaded {len(y)} rows.")
+print(f"Loaded {len(y)}/{ROWS} valid rows.")
 positive_reviews = (y == 1).sum()
 negative_reviews = (y == 0).sum()
 
