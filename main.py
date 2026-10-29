@@ -1,72 +1,91 @@
 import json
 import numpy as np
 
+from sklearn.model_selection import train_test_split
+# https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html
 from sklearn.feature_extraction.text import TfidfVectorizer
+# https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html
+from sklearn.linear_model import LogisticRegression
+
 
 ROWS = 500
 REVIEW_FILE = "Health_and_Personal_Care.jsonl"
 META_FILE = "meta_Health_and_Personal_Care.jsonl"
 
+
 class SentimentClassifier:
     def __init__(self):
-        self.texts = []
-        self.labels = []
+        self.X = None
         self.y = None
-        
-        self.tfidf_matrix = None
 
     def loadReviews(self):
+        reviews = []
+        labels = []
+
         with open(REVIEW_FILE, 'r') as fp:
             for current_row, line in enumerate(fp):
                 if current_row >= ROWS:
                     break
                 row_data = json.loads(line.strip())
-                
+
                 review_text = row_data.get("text", "")
                 rating = row_data.get("rating", None)
-                
+
                 if rating > 3.0:
-                    self.texts.append(review_text)
-                    self.labels.append(1)
+                    reviews.append(review_text)
+                    labels.append(1)
                 elif rating < 3.0:
-                    self.texts.append(review_text)
-                    self.labels.append(0)
-        self.y = np.array(self.labels)
-    
+                    reviews.append(review_text)
+                    labels.append(0)
+        self.X = np.array(reviews)
+        self.y = np.array(labels)
+
+    """
     def loadMeta(self):
         with open(META_FILE, 'r') as fp:
             for line in fp:
                 row_data = json.loads(line.strip())
                 # TODO: read in meta data
-            
-    def generateTfidf(self):
-        if not self.texts:
+    """
+
+    def runClassifier(self):
+        if not self.X:
             self.loadReviews()
-            
+
+        # TODO: mess with test_size
+        # use stratify=y to maintain proportion of class labels
+        (X_train, X_test, y_train, y_test) = train_test_split(self.X, self.y,
+                                                              random_state=0,
+                                                              stratify=self.y)
+
         vectorizer = TfidfVectorizer()
-        self.tfidf_matrix = vectorizer.fit_transform(self.texts)
-        
+        # learns vocab and weights while creating matrix
+        tfidf_matrix = vectorizer.fit_transform(X_train)
+        # only uses what it already has
+        vectorizer.transform(X_test)
+
+        logreg = LogisticRegression(random_state=0)
+        # clf.fit()
+
     def __str__(self):
         if self.y is None:
-            return "Sentiment Classifier\n--------------------\nNo data loaded yet."
+            return "Sentiment Classifier: No data loaded yet."
 
         positive_reviews = (self.y == 1).sum()
         negative_reviews = (self.y == 0).sum()
-        tfidf_status = "Ready" if self.tfidf_matrix is not None else "Not generated"
-
         return (
             "Sentiment Classifier\n"
             "--------------------\n"
             f"Reviews loaded : {len(self.y)}/{ROWS}\n"
             f"Positive       : {positive_reviews}\n"
-            f"Negative       : {negative_reviews}\n"
-            f"TF-IDF         : {tfidf_status}"
+            f"Negative       : {negative_reviews}"
         )
 
-def runClassifier():
+
+def main():
     data = SentimentClassifier()
-    data.generateTfidf()
-    print(data)
+    data.runClassifier()
+
 
 if __name__ == "__main__":
-    runClassifier()
+    main()
