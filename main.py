@@ -8,7 +8,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 
-ROWS = 500
+ROWS = 25000
 REVIEW_FILE = "Health_and_Personal_Care.jsonl"
 META_FILE = "meta_Health_and_Personal_Care.jsonl"
 
@@ -17,6 +17,7 @@ class SentimentClassifier:
     def __init__(self):
         self.X = None
         self.y = None
+        self.score = 0
 
     def loadReviews(self):
         reviews = []
@@ -63,7 +64,7 @@ class SentimentClassifier:
 
         logreg = LogisticRegression(random_state=0)
         logreg.fit(X_train_tfidf, y_train)
-        print(logreg.score(X_test_tfidf, y_test))
+        self.score = logreg.score(X_test_tfidf, y_test)
 
     def __str__(self):
         if self.y is None:
@@ -76,13 +77,15 @@ class SentimentClassifier:
             "--------------------\n"
             f"Reviews loaded : {len(self.y)}/{ROWS}\n"
             f"Positive       : {positive_reviews}\n"
-            f"Negative       : {negative_reviews}"
+            f"Negative       : {negative_reviews}\n"
+            f"Score          : {self.score}"
         )
 
 
 def main():
     data = SentimentClassifier()
     data.runClassifier()
+    print(data)
 
 
 if __name__ == "__main__":
