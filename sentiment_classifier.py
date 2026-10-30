@@ -2,7 +2,7 @@ import json
 import numpy as np
 
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import classification_report
+from sklearn.metrics import classification_report, confusion_matrix
 
 # https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -10,19 +10,27 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 
-ROWS = 25000
+ROWS = 100000
 REVIEW_FILE = "Health_and_Personal_Care.jsonl"
 META_FILE = "meta_Health_and_Personal_Care.jsonl"
 
 
 class SentimentClassifier:
     def __init__(self, seed=0):
-        self.seed = 0
+        self.seed = seed
         
-        self.X = None
-        self.y = None
-        self.score = 0
+        self.X_train = None
+        self.X_val = None
+        self.X_test = None
+        self.y_train = None
+        self.y_val = None
+        self.y_test = None
+        
+        self.model = None
+        self.vectorizer = None
         self.report = None
+        self.score = 0
+        self.predictions = None
 
     def loadReviews(self):
         reviews = []
@@ -36,6 +44,9 @@ class SentimentClassifier:
 
                 review_text = row_data.get("text", "")
                 rating = row_data.get("rating", None)
+                
+                if rating is None:
+                    continue
 
                 if rating > 3.0:
                     reviews.append(review_text)
@@ -43,47 +54,94 @@ class SentimentClassifier:
                 elif rating < 3.0:
                     reviews.append(review_text)
                     labels.append(0)
-        self.X = np.array(reviews)
-        self.y = np.array(labels)
+        X = np.array(reviews)
+        y = np.array(labels)
+        
+        X_train, self.X_test, y_train, self.y_test = train_test_split(
+            X, y,
+            test_size=0.2,
+            random_state=self.seed,
+            stratify=y
+        )
+        
+        self.X_train, self.X_val, self.y_train, self.y_val = train_test_split(
+            X_train, y_train,
+            test_size=0.25,
+            random_state=self.seed,
+            stratify=y_train
+        )
 
-    """
-    def loadMeta(self):
-        with open(META_FILE, 'r') as fp:
-            for line in fp:
-                row_data = json.loads(line.strip())
-                # TODO: read in meta data
-    """
+        print(f"Reviews loaded: {len(y)}")
+        print(f"Positive reviews: {(y == 1).sum()}")
+        print(f"Negative reviews: {(y == 0).sum()}")
 
-    def runClassifier(self, c=1.0, sample_proportion=1.0):
-        if self.X is None:
+    def runClassifier(
+        self, 
+        c=1.0, 
+        sample_proportion=1.0, 
+        class_weight=None,
+        max_features=None,
+        ngram_range=(1,1),
+        min_df=1,
+        threshold=0.5,
+        use_test=False
+    ):
+        if self.X_train is None:
             self.loadReviews()
             
-        sample_size = round(self.getSize() * sample_proportion)
+        if not 0 < sample_proportion <= 1:
+            raise ValueError("Invalid sample proportion")
 
-        rng = np.random.default_rng(self.seed)
-        indicies = rng.permutation(self.getSize())[:sample_size]
-        subsample_X = self.X[indicies]
-        subsample_y = self.y[indicies]
-
-        (X_train, X_test, y_train, y_test) = train_test_split(subsample_X, subsample_y,
-                                                              test_size=0.2,
-                                                              random_state=self.seed,
-                                                              stratify=subsample_y)
-
-        vectorizer = TfidfVectorizer()
-        X_train_tfidf = vectorizer.fit_transform(X_train)
-        X_test_tfidf = vectorizer.transform(X_test)
-
-        logreg = LogisticRegression(C=c, random_state=self.seed)
-        logreg.fit(X_train_tfidf, y_train)
+        if not 0 <= threshold <= 1:
+            raise ValueError("Invalid threshold")
         
-        y_pred = logreg.predict(X_test_tfidf)
-        
+        if sample_proportion < 1.0:
+            X_train, _, y_train, _ = train_test_split(
+                self.X_train,
+                self.y_train,
+                train_size=sample_proportion,
+                random_state=self.seed,
+                stratify=self.y_train
+            )
+        else:
+            X_train = self.X_train
+            y_train = self.y_train
+
+        if use_test:
+            X_eval = self.X_test
+            y_eval = self.y_test
+        else:
+            X_eval = self.X_val
+            y_eval = self.y_val
+
+        self.vectorizer = TfidfVectorizer(
+            max_features=max_features,
+            ngram_range=ngram_range,
+            min_df=min_df
+        )
+        X_train_tfidf = self.vectorizer.fit_transform(X_train)
+        X_eval_tfidf = self.vectorizer.transform(X_eval)
+
+        self.model = LogisticRegression(
+            C=c,
+            random_state=self.seed,
+            class_weight=class_weight,
+            max_iter=1000
+        )
+        self.model.fit(X_train_tfidf, y_train)
+    
+        probabilities = self.model.predict_proba(X_eval_tfidf)[:, 1]
+        self.predictions = (probabilities >= threshold).astype(int)
         
         self.report = classification_report(
-            y_test, y_pred, output_dict=True, zero_division=0
+            y_eval,
+            self.predictions,
+            output_dict=True,
+            zero_division=0
         )
-        self.score = logreg.score(X_test_tfidf, y_test)
+        
+        self.score = self.report["accuracy"]
+        return self.report
 
     def getScore(self):
         return self.score
@@ -91,20 +149,6 @@ class SentimentClassifier:
     def getClassificationReport(self):
         return self.report
     
-    def getSize(self):
-        return len(self.X)
-
-    def __str__(self):
-        if self.y is None:
-            return "Sentiment Classifier: No data loaded yet."
-
-        positive_reviews = (self.y == 1).sum()
-        negative_reviews = (self.y == 0).sum()
-        return (
-            "Sentiment Classifier\n"
-            "--------------------\n"
-            f"Reviews loaded : {len(self.y)}/{ROWS}\n"
-            f"Positive       : {positive_reviews}\n"
-            f"Negative       : {negative_reviews}\n"
-            f"Score          : {self.score}"
-        )
+    def getConfusionMatrix(self, use_test=False):
+        y_eval = self.y_test if use_test else self.y_val
+        return confusion_matrix(y_eval, self.predictions, labels=[0,1])
