@@ -16,7 +16,9 @@ META_FILE = "meta_Health_and_Personal_Care.jsonl"
 
 
 class SentimentClassifier:
-    def __init__(self):
+    def __init__(self, seed=0):
+        self.seed = 0
+        
         self.X = None
         self.y = None
         self.score = 0
@@ -58,19 +60,21 @@ class SentimentClassifier:
             
         sample_size = round(self.getSize() * sample_proportion)
 
-        subsample_X = self.X[0:sample_size]
-        subsample_y = self.y[0:sample_size]
+        rng = np.random.default_rng(self.seed)
+        indicies = rng.permutation(self.getSize())[:sample_size]
+        subsample_X = self.X[indicies]
+        subsample_y = self.y[indicies]
 
         (X_train, X_test, y_train, y_test) = train_test_split(subsample_X, subsample_y,
                                                               test_size=0.2,
-                                                              random_state=0,
+                                                              random_state=self.seed,
                                                               stratify=subsample_y)
 
         vectorizer = TfidfVectorizer()
         X_train_tfidf = vectorizer.fit_transform(X_train)
         X_test_tfidf = vectorizer.transform(X_test)
 
-        logreg = LogisticRegression(C=c, random_state=0)
+        logreg = LogisticRegression(C=c, random_state=self.seed)
         logreg.fit(X_train_tfidf, y_train)
         
         y_pred = logreg.predict(X_test_tfidf)
