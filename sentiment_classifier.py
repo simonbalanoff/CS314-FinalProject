@@ -2,7 +2,7 @@ import json
 import numpy as np
 
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
-from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.metrics import classification_report, confusion_matrix, f1_score
 from sklearn.pipeline import Pipeline
 
 # https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html
@@ -30,6 +30,9 @@ class SentimentClassifier:
         self.report = None
         self.score = 0
         self.predictions = None
+        self.threshold = None
+        self.validation_macro_f1_at_default = None
+        self.validation_macro_f1_at_threshold = None
 
     def loadReviews(self):
         reviews = []
@@ -80,10 +83,10 @@ class SentimentClassifier:
     def runClassifier(
         self,
         sample_proportion=1.0,
-        threshold=0.5,
+        threshold=None,
         use_test=False,
         param_grid=None,
-        cv=5,
+        cv=3,
         n_jobs=-1
     ):
         if self.X_train is None:
@@ -92,7 +95,7 @@ class SentimentClassifier:
         if not 0 < sample_proportion <= 1:
             raise ValueError("Invalid sample proportion")
 
-        if not 0 <= threshold <= 1:
+        if threshold is not None and not 0 <= threshold <= 1:
             raise ValueError("Invalid threshold")
         
         if sample_proportion < 1.0:
@@ -123,10 +126,10 @@ class SentimentClassifier:
         ])
         if param_grid is None:
             param_grid = {
-                "tfidf__ngram_range": [(1, 1), (1, 2)],
+                "tfidf__ngram_range": [(1, 2)],
                 "tfidf__min_df": [1, 5],
-                "classifier__C": [0.1, 1.0, 10.0],
-                "classifier__class_weight": [None, "balanced"]
+                "classifier__C": [1.0, 10.0],
+                "classifier__class_weight": ["balanced"]
             }
 
         self.grid_search = GridSearchCV(
@@ -141,8 +144,29 @@ class SentimentClassifier:
             error_score="raise"
         )
         self.grid_search.fit(X_train, y_train)
+        validation_probabilities = self.grid_search.predict_proba(
+            self.X_val
+        )[:, 1]
+        self.validation_macro_f1_at_default = f1_score(
+            self.y_val, validation_probabilities >= 0.5,
+            average="macro", zero_division=0
+        )
+        if threshold is None:
+            thresholds = sorted(
+                np.linspace(0.1, 0.9, 81), 
+                key=lambda t: abs(t - 0.5)
+            )
+            threshold = max(thresholds, key=lambda t: f1_score(
+                self.y_val, validation_probabilities >= t,
+                average="macro", zero_division=0
+            ))
+        self.threshold = float(threshold)
+        self.validation_macro_f1_at_threshold = f1_score(
+            self.y_val, validation_probabilities >= self.threshold,
+            average="macro", zero_division=0
+        )
         probabilities = self.grid_search.predict_proba(X_eval)[:, 1]
-        self.predictions = (probabilities >= threshold).astype(int)
+        self.predictions = (probabilities >= self.threshold).astype(int)
         
         self.report = classification_report(
             y_eval,

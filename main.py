@@ -11,6 +11,10 @@ def main():
     print("----------------------")
     print(f"Best parameters: {classifier.grid_search.best_params_}")
     print(f"Best CV Macro F1: {classifier.grid_search.best_score_:.4f}")
+    print(f"Selected positive threshold: {classifier.threshold:.2f}")
+    print(f"Validation Macro F1 at 0.50: {classifier.validation_macro_f1_at_default:.4f}")
+    print(f"Validation Macro F1 at selected threshold: {classifier.validation_macro_f1_at_threshold:.4f}")
+    print("Threshold selected on validation data; use the test set for final evaluation.")
     print(f"Accuracy: {classifier.getScore():.4f}")
 
     report = classifier.getClassificationReport()
