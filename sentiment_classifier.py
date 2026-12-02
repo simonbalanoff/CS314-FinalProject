@@ -11,7 +11,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 
-ROWS = 1000
+ROWS = 10000
 REVIEW_FILE = "Health_and_Personal_Care.jsonl"
 
 
@@ -41,7 +41,9 @@ class SentimentClassifier:
                     break
                 row_data = json.loads(line.strip())
 
-                review_text = row_data.get("text", "")
+                review_title = row_data.get("title") or ""
+                review_body = row_data.get("text") or ""
+                review_text = f"{review_title}\n{review_body}".strip()
                 rating = row_data.get("rating", None)
                 
                 if rating is None:
