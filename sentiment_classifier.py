@@ -1,8 +1,9 @@
 import json
 import numpy as np
 
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.pipeline import Pipeline
 
 # https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -10,9 +11,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 
-ROWS = 100000
+ROWS = 1000
 REVIEW_FILE = "Health_and_Personal_Care.jsonl"
-META_FILE = "meta_Health_and_Personal_Care.jsonl"
 
 
 class SentimentClassifier:
@@ -26,8 +26,7 @@ class SentimentClassifier:
         self.y_val = None
         self.y_test = None
         
-        self.model = None
-        self.vectorizer = None
+        self.grid_search = None
         self.report = None
         self.score = 0
         self.predictions = None
@@ -54,6 +53,7 @@ class SentimentClassifier:
                 elif rating < 3.0:
                     reviews.append(review_text)
                     labels.append(0)
+
         X = np.array(reviews)
         y = np.array(labels)
         
@@ -76,15 +76,13 @@ class SentimentClassifier:
         print(f"Negative reviews: {(y == 0).sum()}")
 
     def runClassifier(
-        self, 
-        c=1.0, 
-        sample_proportion=1.0, 
-        class_weight=None,
-        max_features=None,
-        ngram_range=(1,1),
-        min_df=1,
+        self,
+        sample_proportion=1.0,
         threshold=0.5,
-        use_test=False
+        use_test=False,
+        param_grid=None,
+        cv=5,
+        n_jobs=-1
     ):
         if self.X_train is None:
             self.loadReviews()
@@ -114,23 +112,34 @@ class SentimentClassifier:
             X_eval = self.X_val
             y_eval = self.y_val
 
-        self.vectorizer = TfidfVectorizer(
-            max_features=max_features,
-            ngram_range=ngram_range,
-            min_df=min_df
-        )
-        X_train_tfidf = self.vectorizer.fit_transform(X_train)
-        X_eval_tfidf = self.vectorizer.transform(X_eval)
+        pipeline = Pipeline([
+            ("tfidf", TfidfVectorizer()),
+            ("classifier", LogisticRegression(
+                random_state=self.seed,
+                max_iter=1000
+            ))
+        ])
+        if param_grid is None:
+            param_grid = {
+                "tfidf__ngram_range": [(1, 1), (1, 2)],
+                "tfidf__min_df": [1, 5],
+                "classifier__C": [0.1, 1.0, 10.0],
+                "classifier__class_weight": [None, "balanced"]
+            }
 
-        self.model = LogisticRegression(
-            C=c,
-            random_state=self.seed,
-            class_weight=class_weight,
-            max_iter=1000
+        self.grid_search = GridSearchCV(
+            pipeline,
+            param_grid=param_grid,
+            scoring="f1_macro",
+            cv=StratifiedKFold(
+                n_splits=cv, shuffle=True, random_state=self.seed
+            ),
+            n_jobs=n_jobs,
+            refit=True,
+            error_score="raise"
         )
-        self.model.fit(X_train_tfidf, y_train)
-    
-        probabilities = self.model.predict_proba(X_eval_tfidf)[:, 1]
+        self.grid_search.fit(X_train, y_train)
+        probabilities = self.grid_search.predict_proba(X_eval)[:, 1]
         self.predictions = (probabilities >= threshold).astype(int)
         
         self.report = classification_report(

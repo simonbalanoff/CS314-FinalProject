@@ -5,12 +5,12 @@ import matplotlib.pyplot as plt
 
 def main():
     classifier = SentimentClassifier(seed=0)
-    classifier.loadReviews()
-    
     classifier.runClassifier()
     
-    print("\nBaseline Model Results")
+    print("\nGrid Search Model Results")
     print("----------------------")
+    print(f"Best parameters: {classifier.grid_search.best_params_}")
+    print(f"Best CV Macro F1: {classifier.grid_search.best_score_:.4f}")
     print(f"Accuracy: {classifier.getScore():.4f}")
 
     report = classifier.getClassificationReport()
@@ -27,12 +27,18 @@ def main():
         zero_division=0
     ))
 
+    missed_negatives = (classifier.y_val == 0) & (classifier.predictions == 1)
+    print(f"\nNegative reviews predicted as positive: {missed_negatives.sum()}")
+    for index, review in enumerate(classifier.X_val[missed_negatives], start=1):
+        print(f"\n{index}. Actual: Negative | Predicted: Positive")
+        print(review)
+
     ConfusionMatrixDisplay(
         confusion_matrix=classifier.getConfusionMatrix(),
         display_labels=["Negative", "Positive"]
     ).plot()
 
-    plt.title("Baseline Confusion Matrix")
+    plt.title("Tuned Model Confusion Matrix")
     plt.show()
     
     
