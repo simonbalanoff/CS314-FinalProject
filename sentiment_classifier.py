@@ -3,7 +3,6 @@ import numpy as np
 
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.metrics import classification_report, confusion_matrix
-from sklearn.dummy import DummyClassifier
 from sklearn.pipeline import Pipeline
 
 # https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html
@@ -29,7 +28,6 @@ class SentimentClassifier:
         self.report = None
         self.score = 0
         self.predictions = None
-        self.baseline_report = None
 
     def loadReviews(self):
         reviews = []
@@ -101,15 +99,6 @@ class SentimentClassifier:
         self.grid_search.fit(self.X_train, self.y_train)
         self.predictions = self.grid_search.predict(self.X_test)
 
-        baseline = DummyClassifier(strategy="most_frequent")
-        baseline.fit(self.X_train, self.y_train)
-        self.baseline_report = classification_report(
-            self.y_test,
-            baseline.predict(self.X_test),
-            output_dict=True,
-            zero_division=0
-        )
-        
         self.report = classification_report(
             self.y_test,
             self.predictions,
@@ -127,4 +116,4 @@ class SentimentClassifier:
         return self.report
     
     def getConfusionMatrix(self):
-        return confusion_matrix(self.y_test, self.predictions, labels=[0, 1])
+        return confusion_matrix(self.y_test, self.predictions, labels=[0, 1], normalize='true') * 100

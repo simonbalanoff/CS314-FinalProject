@@ -23,12 +23,8 @@ def main():
 
     print("\nHeld-out Test Results")
     print(f"{'Model':<25} {'Accuracy':>10} {'Macro F1':>10}")
-    for name, model_report in [
-        ("Majority baseline", classifier.baseline_report),
-        ("Tuned logistic regression", report)
-    ]:
-        print(f"{name:<25} {model_report['accuracy']:>10.4f} "
-              f"{model_report['macro avg']['f1-score']:>10.4f}")
+    print(f"{'Tuned logistic regression':<25} {report['accuracy']:>10.4f} "
+          f"{report['macro avg']['f1-score']:>10.4f}")
 
     print("\nClassification Report")
     print(classification_report(
@@ -37,6 +33,10 @@ def main():
         digits=4,
         zero_division=0
     ))
+
+    false_negatives = (classifier.y_test == 0) & (classifier.predictions == 1)
+    for index, review in enumerate(classifier.X_test[false_negatives], start=1):
+        print(f"\n{index}. {review}")
 
     ConfusionMatrixDisplay(
         confusion_matrix=classifier.getConfusionMatrix(),
