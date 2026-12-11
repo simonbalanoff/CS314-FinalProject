@@ -11,7 +11,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 
-ROWS = 10000
+ROWS = 1000000
 REVIEW_FILE = "Health_and_Personal_Care.jsonl"
 
 
@@ -80,10 +80,11 @@ class SentimentClassifier:
             ))
         ])
         param_grid = {
-            "tfidf__ngram_range": [(1, 2)],
+            "tfidf__ngram_range": [(1, 1), (1, 2)],
             "tfidf__min_df": [1, 5],
-            "classifier__C": [1.0, 10.0],
-            "classifier__class_weight": ["balanced"]
+            "tfidf__sublinear_tf": [False, True],
+            "classifier__C": [1.0, 4.0, 10.0],
+            "classifier__class_weight": [None, "balanced"]
         }
 
         self.grid_search = GridSearchCV(
