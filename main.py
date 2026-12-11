@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 
 def main():
-    classifier = SentimentClassifier(seed=0)
+    classifier = SentimentClassifier(seed=0, positive_threshold=0.60)
     classifier.runClassifier()
     
     print("\nGrid Search Model Results")
@@ -22,6 +22,7 @@ def main():
     report = classifier.getClassificationReport()
 
     print("\nHeld-out Test Results")
+    print(f"Positive prediction threshold: {classifier.positive_threshold:.2f}")
     print(f"{'Model':<25} {'Accuracy':>10} {'Macro F1':>10}")
     print(f"{'Tuned logistic regression':<25} {report['accuracy']:>10.4f} "
           f"{report['macro avg']['f1-score']:>10.4f}")
@@ -34,8 +35,11 @@ def main():
         zero_division=0
     ))
 
-    false_negatives = (classifier.y_test == 0) & (classifier.predictions == 1)
-    for index, review in enumerate(classifier.X_test[false_negatives], start=1):
+    false_positives = (classifier.y_test == 0) & (classifier.predictions == 1)
+    false_negatives = (classifier.y_test == 1) & (classifier.predictions == 0)
+    print(f"False positives: {false_positives.sum()}")
+    print(f"False negatives: {false_negatives.sum()}")
+    for index, review in enumerate(classifier.X_test[false_positives], start=1):
         print(f"\n{index}. {review}")
 
     ConfusionMatrixDisplay(

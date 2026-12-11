@@ -11,13 +11,16 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 
-ROWS = 1000000
+ROWS = 30000
 REVIEW_FILE = "Health_and_Personal_Care.jsonl"
 
 
 class SentimentClassifier:
-    def __init__(self, seed=0):
+    def __init__(self, seed=0, positive_threshold=0.60):
+        if not 0 < positive_threshold < 1:
+            raise ValueError("positive_threshold must be between 0 and 1")
         self.seed = seed
+        self.positive_threshold = positive_threshold
         
         self.X_train = None
         self.X_test = None
@@ -80,10 +83,10 @@ class SentimentClassifier:
             ))
         ])
         param_grid = {
-            "tfidf__ngram_range": [(1, 1), (1, 2)],
-            "tfidf__min_df": [1, 5],
-            "tfidf__sublinear_tf": [False, True],
-            "classifier__C": [1.0, 4.0, 10.0],
+            "tfidf__ngram_range": [(1, 2), (1, 3)],
+            "tfidf__min_df": [5],
+            "tfidf__sublinear_tf": [True],
+            "classifier__C": [1.0, 4.0],
             "classifier__class_weight": [None, "balanced"]
         }
 
@@ -94,11 +97,16 @@ class SentimentClassifier:
             cv=StratifiedKFold(
                 n_splits=3, shuffle=True, random_state=self.seed
             ),
+            n_jobs=2,
+            pre_dispatch=2,
+            verbose=2,
             refit=True,
             error_score="raise"
         )
         self.grid_search.fit(self.X_train, self.y_train)
-        self.predictions = self.grid_search.predict(self.X_test)
+        positive_index = list(self.grid_search.classes_).index(1)
+        positive_scores = self.grid_search.predict_proba(self.X_test)[:, positive_index]
+        self.predictions = (positive_scores >= self.positive_threshold).astype(int)
 
         self.report = classification_report(
             self.y_test,
