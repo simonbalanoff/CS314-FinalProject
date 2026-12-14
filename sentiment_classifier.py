@@ -11,7 +11,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 
-ROWS = 30000
+ROWS = 50000
 REVIEW_FILE = "Health_and_Personal_Care.jsonl"
 
 

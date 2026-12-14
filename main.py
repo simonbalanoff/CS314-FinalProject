@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 
 def main():
-    classifier = SentimentClassifier(seed=0, positive_threshold=0.60)
+    classifier = SentimentClassifier(seed=0, positive_threshold=0.64)
     classifier.runClassifier()
     
     print("\nGrid Search Model Results")
