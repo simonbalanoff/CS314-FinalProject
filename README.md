@@ -4,11 +4,11 @@
 
 ## Introduction and Objectives
 
-For this project, we trained a sentiment classifier using the Health_and_Personal_Care subset of the Amazon Reviews 2023 dataset. Our objective was to predict whether a review showed positive or negative sentiment based on its title and body.
+For this project, we trained a sentiment classifier using the Health_and_Personal_Care subset of the [Amazon Reviews 2023 dataset](https://amazon-reviews-2023.github.io/). Our objective was to predict whether a review showed positive or negative sentiment based on its title and body.
 
 To do this, we labeled 4 and 5 star reviews as positive (1), and 1 and 2 star reviews as negative (0). We excluded 3 star reviews because they are neutral, making them more difficult to assign than others.
 
-Our goal was to find different approaches to text classification, see the effects of hyperparameter tuning, and create a model that can accurately classify both positive and negative reviews. Due to the dataset containing many more positive reviews than negative reviews, we chose to prioritize macro F1 as our primarly metric rather than solely relying on accuracy.
+Our goal was to find different approaches to text classification, see the effects of hyperparameter tuning, and create a model that can accurately classify both positive and negative reviews. Due to the dataset containing many more positive reviews than negative reviews, we chose to prioritize macro F1 as our primary metric rather than solely relying on accuracy.
 
 ## Dataset Description and Preprocessing
 
@@ -16,7 +16,7 @@ After excluding 3 star reviews, our dataset contained 457,172 reviews, with 358,
 
 For our logistic regression model, we combined the title and body of each of the reviews into a single input. This allowed our model to learn from both, while only needing to have one text input.
 
-We then split the dataset into an 80/20 training and testing split using stratification to account for the class imbalance and a fixed seed for reproducability. This resulted in 365,737 training reviews and 91,435 testing reviews. While testing, we also used stratified subsets of the training data to reduce runtime, however our final model was trained using the entire training set.
+We then split the dataset into an 80/20 training and testing split using stratification to account for the class imbalance and a fixed seed for reproducibility. This resulted in 365,737 training reviews and 91,435 testing reviews. While testing, we also used stratified subsets of the training data to reduce runtime, however our final model was trained using the entire training set.
 
 To convert the text into features, we used TF-IDF vectorization. TF-IDF scores how important a word is to a specific piece of text relative to the whole collection. Stated simply, words that show up a lot in one document but rarely across all documents get a higher weight, while filler words get put way down.
 
@@ -45,9 +45,9 @@ We used GridSearchCV with 3 fold stratified cross-validation and macro F1 as our
 
 ### Classification Threshold
 
-Another area we spent a lot of time on was classification threshold. By default, logisitic regression uses a threshold of 0.50 to determine whehter a review is positive or negative. This is not something we realized at first, but once we started adjusting made a major difference.
+Another area we spent a lot of time on was classification threshold. By default, logistic regression uses a threshold of 0.50 to determine whether a review is positive or negative. This is not something we realized at first, but once we started adjusting it, it made a major difference.
 
-Before doing our grid search, we set aside 10% of the training data as a seperate validation set. We used this set to determine the optimal classifcation threshold without directly using the test data.
+Before doing our grid search, we set aside 10% of the training data as a separate validation set. We used this set to determine the optimal classification threshold without directly using the test data.
 
 We tested thresholds between 0.20 and 0.80 in increments of 0.01 to find which resulted in the highest macro F1 score. Once we determined our best hyperparameters and classification threshold, we retrained the model using the entire training set.
 
@@ -236,7 +236,7 @@ print(f"Average positive review length: {review_lengths[y == 1].mean():.2f} word
     Average positive review length: 38.36 words
 
 
-We can see that 78.46% of reviews are positive and only 21.54% are negative. This means our model could potentially get an accuracy of 78.46% just be classifying every review as positive. This instantly showed us that we needed to focus on correctly predicting false-positives and prioritize macro F1. We also found that negative reviews are slightly longer at an average of 40.22 words compared to 38.36 words for positive reviews, however it is pretty negligible.
+We can see that 78.46% of reviews are positive and only 21.54% are negative. This means our model could potentially get an accuracy of 78.46% just by classifying every review as positive. This instantly showed us that we needed to focus on preventing false-positives and prioritize macro F1. We also found that negative reviews are slightly longer at an average of 40.22 words compared to 38.36 words for positive reviews, however it is pretty negligible.
 
 ## Experimental Results
 
@@ -252,7 +252,7 @@ While developing our model we experimented with many different training set size
 | Improved hyperparameters and threshold | 100k | 0.9374 | 0.9602 | 0.9410 |
 | Final model | Full | 0.9472 | 0.9660 | 0.9498 |
 
-Throughout our experiments we saw considerable improvements as we messed with hyperparameters, increased training size, and optimized our classification threshold. One of our more interesting finds is that our tuned model that was trained on only 100k reviews actually outperformed our initial model trained on the entire training set. This showed the importance of hyperparameter tuning and threshold optimization.
+Throughout our experiments we saw considerable improvements as we played with the hyperparameters, increased training size, and optimized our classification threshold. One of our more interesting finds is that our tuned model that was trained on only 100k reviews actually outperformed our initial model trained on the entire training set. This showed the importance of hyperparameter tuning and threshold optimization.
 
 Our first two experiments used a smaller dataset with a different train/test split, so their results aren't directly comparable to our later experiments.
 
@@ -295,7 +295,7 @@ plt.show()
     
 
 
-Using GridSearchCV, we found that increasing C generally improved our macro F1 score. However, the improvements became much less noticable after reaching a C value of 20. We also found that a min-df of 2 performed generally better at higher values of C. This tells us that removing words and phrases that only appeared once helped to reduce noise.
+Using GridSearchCV, we found that increasing C generally improved our macro F1 score. However, the improvements became much less noticeable after reaching a C value of 20. We also found that a min-df of 2 performed generally better at higher values of C. This tells us that removing words and phrases that only appeared once helped to reduce noise.
 
 Our best combination was a C value of 40 and a min-df of 2, resulting in a CV macro F1 score of 0.9472.
 
@@ -303,15 +303,43 @@ Our best combination was a C value of 40 and a min-df of 2, resulting in a CV ma
 
 
 ```python
-print(f"Optimal threshold: {positive_threshold:.2f}")
-print(f"Validation Macro F1: {best_f1:.4f}")
+thresholds = np.arange(0.2, 0.81, 0.01)
+
+scores = [
+    f1_score(
+        y_val,
+        (validation_scores >= threshold).astype(int),
+        average="macro"
+    )
+    for threshold in thresholds
+]
+
+plt.figure(figsize=(8, 4))
+plt.plot(thresholds, scores, color="steelblue")
+plt.axvline(0.5, color="gray", linestyle="--", label="Default (0.50)")
+plt.scatter(
+    positive_threshold,
+    best_f1,
+    color="seagreen",
+    label=f"Best ({positive_threshold:.2f})",
+    zorder=3
+)
+
+plt.xlabel("Classification Threshold")
+plt.ylabel("Macro F1")
+plt.title("Classification Threshold Results")
+plt.legend()
+plt.tight_layout()
+plt.show()
 ```
 
-    Optimal threshold: 0.45
-    Validation Macro F1: 0.9476
+
+    
+![png](Final_Writeup_files/Final_Writeup_14_0.png)
+    
 
 
-After tuning our hyperparameters, we found that a classification threshold of 0.45 gave us the highest validation macro F1 score of 0.9476.
+After tuning our hyperparameters, we found that a classification threshold of 0.45 gave us the highest validation macro F1 score of 0.9476. This was slightly lower than the default threshold of 0.50, meaning we were making it so that our model had to be more confident before classifying a review as negative.
 
 ### Final Model Performance
 
@@ -366,7 +394,7 @@ To see how well our model performed we compared our results against the basic an
 | Positive Recall | 0.9641 | 0.9812 | 0.9772 |
 | Positive F1 | 0.9547 | 0.9778 | 0.9783 |
 
-Our model performed better in both accuracy and macro F1. We also exceeded the advanced baseline's F1 scores for both positive and negative reviews.
+Our model performed better in both accuracy and macro F1, beating accuracy by 0.09 percentage points and macro F1 by 0.19 percentage points. We also exceeded the advanced baseline's F1 scores for both positive and negative reviews.
 
 We noticed our model had a higher recall but lower precision for negative reviews compared to the advanced baseline. This means that while our model correctly identified a larger portion of negative reviews, it also incorrectly classified more positive reviews as negative.
 
@@ -474,12 +502,17 @@ for i, review in enumerate(X_test[false_negatives][:3]):
     The middle finger one is too small for me and constricts bloodflow
 
 
-After looking at some of these reviews we noticed that a lof of them contained a mix of negative and positive sentiment. For example, one false-positive was titled "I like the size," but then the rest of the review complained about the quality. We also noticed certain words can have different associations depending on the product. One of our false negatives described a product that killed hornets. While the reviewer was happy with the product, the negative sounding language may have influenced our prediction.
+After looking at some of these reviews we noticed that a lot of them contained a mix of negative and positive sentiment. For example, one false-positive was titled "I like the size," but then the rest of the review complained about the quality. We also noticed certain words can have different associations depending on the product. One of our false negatives described a product that killed hornets. While the reviewer was happy with the product, the negative sounding language may have influenced our prediction.
 
 ## Conclusion
 
-Throughout this project we learned how much of a difference data preprocessing, hyperparameter tuning, and classification threshold optimization can make on the performance of a model. We started with a very basic logistic regression classifier and gradually improved it through experimentation. Our final model achieved an accuracy 96.60% and a macro F1 score of 0.9498, surpassing both of the provided baselines.
+Throughout this project we learned how much of a difference data preprocessing, hyperparameter tuning, and classification threshold optimization can make on the performance of a model. We started with a very basic logistic regression classifier and gradually improved it through experimentation. Our final model achieved an accuracy of 96.60% and a macro F1 score of 0.9498, surpassing both of the provided baselines.
 
-One of the most interesting things we took away from this project was that we did not necessarily need a more complex classifier to get better results, but rather we needed a better understanding of the dataset, account for the class imbalance, and make small adjustments to our model.
+One of the most interesting things we took away from this project was that we did not necessarily need a more complex classifier to get better results. Instead, it was way more impactful to have a better understanding of the dataset, account for the class imbalance, and make small adjustments to our model.
 
-We know our model has some limitations, particularly when dealing with context and mixed sentiment, but we are very happy with our results. Overall, this project gave us a much better understand of the process of developing, tuning, and evaluating a machine learning model beyond just training it and looking at its accuracy.
+We know our model has some limitations, particularly when dealing with context and mixed sentiment, but we are very happy with our results. Overall, this project gave us a much better understanding of the process of developing, tuning, and evaluating a machine learning model beyond just training it and looking at its accuracy.
+
+
+```python
+
+```
