@@ -511,8 +511,3 @@ Throughout this project we learned how much of a difference data preprocessing, 
 One of the most interesting things we took away from this project was that we did not necessarily need a more complex classifier to get better results. Instead, it was way more impactful to have a better understanding of the dataset, account for the class imbalance, and make small adjustments to our model.
 
 We know our model has some limitations, particularly when dealing with context and mixed sentiment, but we are very happy with our results. Overall, this project gave us a much better understanding of the process of developing, tuning, and evaluating a machine learning model beyond just training it and looking at its accuracy.
-
-
-```python
-
-```
